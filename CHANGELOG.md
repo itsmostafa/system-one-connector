@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.15](https://github.com/itsmostafa/system-one-connector/compare/v0.4.14...v0.4.15) (2026-12-03)
+
+
+### Bug Fixes
+
+* **client:** refuse cross-host redirects and update dependencies ([62921ef](https://github.com/itsmostafa/system-one-connector/commit/62921effa77b1774288850dd98705afe2a9ade20))
+* **client:** refuse redirects to another host ([8b8d81a](https://github.com/itsmostafa/system-one-connector/commit/8b8d81a90db591bd9b0df593aac0882f5bd4f558))
+* update Go to 1.27.4 and all dependencies ([2971480](https://github.com/itsmostafa/system-one-connector/commit/29714801349e0b44114d5cb2d5fcce274f4d2d9c))
+
 ## [0.4.14](https://github.com/itsmostafa/system-one-connector/compare/v0.4.13...v0.4.14) (2026-10-25)
 
 
