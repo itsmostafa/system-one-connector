@@ -197,7 +197,7 @@ func serve(ctx context.Context, checkUpdate bool) error {
 	if err != nil {
 		return err
 	}
-	c.HTTP = &http.Client{Timeout: 60 * time.Second}
+	c.HTTP = &http.Client{Timeout: 60 * time.Second, CheckRedirect: sameHost}
 	c.Backoff = time.Second
 	instr := instructions
 	if checkUpdate {
@@ -205,5 +205,6 @@ func serve(ctx context.Context, checkUpdate bool) error {
 	}
 	s := mcp.NewServer(&mcp.Implementation{Name: "evaluate", Version: version}, &mcp.ServerOptions{Instructions: instr})
 	registerTools(s, c)
-	return s.Run(ctx, &mcp.StdioTransport{})
+	// Unlimited: the SDK's 16 MiB default ends the server on a large items call.
+	return s.Run(ctx, &mcp.StdioTransport{MaxLineLength: -1})
 }

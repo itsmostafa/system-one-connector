@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -25,6 +26,19 @@ type Client struct {
 	MaxItems int
 	// Headers are extra request headers; Authorization and Content-Type win.
 	Headers map[string]string
+}
+
+// sameHost refuses redirects off the configured host: a 307 replays the state,
+// and Go forwards custom Headers, which may hold a key, to any host.
+func sameHost(r *http.Request, via []*http.Request) error {
+	from := via[0].URL
+	if r.URL.Host != from.Host || (from.Scheme == "https" && r.URL.Scheme != "https") {
+		return fmt.Errorf("refusing redirect from %s to %s://%s", from.Host, r.URL.Scheme, r.URL.Host)
+	}
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	return nil
 }
 
 // Evaluate posts a System One request and returns the raw response JSON.

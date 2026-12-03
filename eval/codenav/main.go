@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/itsmostafa/system-one-connector/eval/internal/openrouter"
+	"github.com/itsmostafa/system-one-connector/eval/internal/results"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -168,13 +169,15 @@ func fetch(args []string) error {
 	if checkedOut(dir, s.Commit) {
 		return nil
 	}
-	if err := os.RemoveAll(dir); err != nil {
+	// Fetch beside the old checkout, so a failed fetch leaves it in place.
+	tmp := dir + ".tmp"
+	if err := os.RemoveAll(tmp); err != nil {
 		return err
 	}
 	for _, args := range [][]string{
-		{"init", "-q", dir},
-		{"-C", dir, "fetch", "-q", "--depth", "1", s.Repo, s.Commit},
-		{"-C", dir, "checkout", "-q", "FETCH_HEAD"},
+		{"init", "-q", tmp},
+		{"-C", tmp, "fetch", "-q", "--depth", "1", s.Repo, s.Commit},
+		{"-C", tmp, "checkout", "-q", "FETCH_HEAD"},
 	} {
 		cmd := exec.Command("git", args...)
 		cmd.Stderr = os.Stderr
@@ -182,7 +185,10 @@ func fetch(args []string) error {
 			return fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
 		}
 	}
-	return nil
+	if err := os.RemoveAll(dir); err != nil {
+		return err
+	}
+	return os.Rename(tmp, dir)
 }
 
 // resultsDir holds one suite's runs, relative to eval/.
@@ -228,7 +234,7 @@ func run(args []string) error {
 	cmd := exec.Command(*bin, "mcp", "--no-update-check")
 	cmd.Env = append(os.Environ(), "TYPESAFE_PROFILE="+*profile)
 	cmd.Stderr = os.Stderr
-	cs, err := mcp.NewClient(&mcp.Implementation{Name: "codenav", Version: "1"}, nil).Connect(ctx, &mcp.CommandTransport{Command: cmd}, nil)
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "codenav", Version: "1"}, nil).Connect(ctx, &mcp.CommandTransport{Command: cmd, MaxLineLength: -1}, nil)
 	if err != nil {
 		return err
 	}
@@ -236,7 +242,10 @@ func run(args []string) error {
 
 	outDir := resultsDir(su.Name)
 	os.MkdirAll(outDir, 0o755)
-	out, err := os.Create(filepath.Join(outDir, *name+".jsonl"))
+	// Answers go to a .partial file until every row is in, so a failed rerun
+	// leaves the named run alone. score's *.jsonl glob skips it.
+	base := filepath.Join(outDir, *name)
+	out, err := os.Create(base + ".jsonl.partial")
 	if err != nil {
 		return err
 	}
@@ -267,7 +276,10 @@ func run(args []string) error {
 		fmt.Fprintf(os.Stderr, "%s: %s %s:%s %.1fs %s\n", *name, q.ID, r.Path, r.Symbol, float64(r.MS)/1000, mark)
 	}
 	b, _ := json.MarshalIndent(meta, "", "  ")
-	return os.WriteFile(filepath.Join(outDir, *name+".meta.json"), append(b, '\n'), 0o644)
+	if err := out.Close(); err != nil {
+		return err
+	}
+	return results.Publish(base, b)
 }
 
 // reply is one evaluate call's answer to a set of choice questions.
@@ -450,10 +462,12 @@ func (s *searcher) tournament(state map[string]any, instructions string, opts []
 			return option{}, 0, fmt.Errorf("model chose %q, not an option", a.Choice)
 		}
 		fallback = append(fallback, c[j])
+		if !none || len(winners) == 0 {
+			conf = a.Probabilities[c[j].Key]
+		}
 		if !none {
 			winners = append(winners, c[j])
 		}
-		conf = a.Probabilities[c[j].Key]
 	}
 	if len(winners) == 0 {
 		winners = fallback

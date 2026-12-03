@@ -1101,3 +1101,33 @@ func TestUpdateNotice(t *testing.T) {
 		}
 	}
 }
+
+// A redirect off the configured host would carry the state and custom headers along.
+func TestRedirectHost(t *testing.T) {
+	var hits int
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits++ }))
+	defer other.Close()
+	var target string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/done" {
+			w.Write([]byte(`{"answers":{}}`))
+			return
+		}
+		http.Redirect(w, r, target, http.StatusTemporaryRedirect)
+	}))
+	defer srv.Close()
+	c := &Client{URL: srv.URL, HTTP: &http.Client{CheckRedirect: sameHost}, Headers: map[string]string{"X-Api-Key": "k"}}
+	target = other.URL
+	if _, err := c.Evaluate(context.Background(), map[string]any{}); err == nil || hits != 0 {
+		t.Errorf("cross-host redirect: err = %v, hits = %d; want refused", err, hits)
+	}
+	target = srv.URL + "/done"
+	if _, err := c.Evaluate(context.Background(), map[string]any{}); err != nil {
+		t.Errorf("same-host redirect: %v", err)
+	}
+	from, _ := http.NewRequest("POST", "https://h/a", nil)
+	to, _ := http.NewRequest("POST", "http://h/a", nil)
+	if sameHost(to, []*http.Request{from}) == nil {
+		t.Error("TLS downgrade followed")
+	}
+}

@@ -6,7 +6,7 @@ Tests all sit in `evaluate_test.go`, table-driven over `httptest`.
 |---|---|
 | `main.go` | cobra command tree, `route` (endpoint from profile or env), the `instructions` const |
 | `profile.go` | named profiles in `profiles.json` under `os.UserConfigDir()`, the `profile` subcommands, and `systemOneURL`, the base-URL check shared with `route` |
-| `client.go` | POSTs the request; retries 429/529 with backoff up to 3 times; rejects a body over the 16 MiB cap rather than truncating it, and a non-JSON 2xx body; sends `Client.Headers` under the fixed `Authorization` and `Content-Type` |
+| `client.go` | POSTs the request; retries 429/529 with backoff up to 3 times; rejects a body over the 16 MiB cap rather than truncating it, and a non-JSON 2xx body; refuses redirects to another host or from https to http (`sameHost`); sends `Client.Headers` under the fixed `Authorization` and `Content-Type` |
 | `tools.go` | the `evaluate` tool: input schema in `jsonschema` struct tags, `validate`, the `items` fan-out, and `shape`, which post-processes every reply |
 | `setup.go` | registration for Claude Code/Desktop, Codex, Hermes and pi; renders `pi.ts` |
 | `update.go` | self-update from a checksum-verified GitHub release |
