@@ -189,7 +189,7 @@ func TestTournament(t *testing.T) {
 	// without a final round.
 	rounds = nil
 	s = &searcher{call: stubCaller(&rounds, func(k string) bool { return k != "o05" })}
-	if pick, _, err := s.tournament(nil, "", opts); err != nil || pick.Key != "o05" || !slices.Equal(rounds, []int{3}) {
+	if pick, conf, err := s.tournament(nil, "", opts); err != nil || pick.Key != "o05" || conf != 0.9 || !slices.Equal(rounds, []int{3}) {
 		t.Errorf("tournament = %v, %v, rounds %v; want o05 in one round", pick, err, rounds)
 	}
 

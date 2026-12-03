@@ -99,6 +99,9 @@ func TestAUC(t *testing.T) {
 	got := map[int]answer{1: p(1, 0.9), 2: p(2, 0.4), 3: p(3, 0.4), 4: p(4, 0.1)}
 	// Pairs: 0.9 beats both; 0.4 ties 0.4 (half) and beats 0.1. 3.5 of 4.
 	near(t, "auc", auc(rows, got), 3.5/4)
+	if v := auc(rows[:2], got); !math.IsNaN(v) {
+		t.Errorf("auc with no false positives = %v, want NaN", v)
+	}
 }
 
 func TestRuleBaseline(t *testing.T) {

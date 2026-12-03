@@ -26,6 +26,7 @@ import (
 	"strings"
 
 	"github.com/itsmostafa/system-one-connector/eval/internal/openrouter"
+	"github.com/itsmostafa/system-one-connector/eval/internal/results"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -217,7 +218,10 @@ func run(args []string) error {
 	}
 
 	os.MkdirAll(*outDir, 0o755)
-	out, err := os.Create(filepath.Join(*outDir, *name+".jsonl"))
+	// Answers go to a .partial file until every row is in, so a failed rerun
+	// leaves the named run alone. score's *.jsonl glob skips it.
+	base := filepath.Join(*outDir, *name)
+	out, err := os.Create(base + ".jsonl.partial")
 	if err != nil {
 		return err
 	}
@@ -295,7 +299,10 @@ func run(args []string) error {
 		fmt.Fprintf(os.Stderr, "%s: rows %d-%d done, %d errors so far\n", *name, batch[0].Row, batch[len(batch)-1].Row, len(errs))
 	}
 	meta, _ := json.MarshalIndent(map[string]any{"profile": *profile, "protocol": *protocol, "with_amount": !*noAmount, "dataset": dataset, "limit": *limit, "calls": metas, "errors": errs, "price": cost}, "", "  ")
-	return os.WriteFile(filepath.Join(*outDir, *name+".meta.json"), append(meta, '\n'), 0o644)
+	if err := out.Close(); err != nil {
+		return err
+	}
+	return results.Publish(base, meta)
 }
 
 // fingerprint hashes what a run was asked and graded on: the criteria, the

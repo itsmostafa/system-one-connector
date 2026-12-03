@@ -16,6 +16,7 @@ import (
 	"strconv"
 
 	"github.com/itsmostafa/system-one-connector/eval/internal/openrouter"
+	"github.com/itsmostafa/system-one-connector/eval/internal/results"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -35,7 +36,7 @@ type apiAnswer struct {
 	Choice        string             `json:"choice"`
 	Confidence    float64            `json:"confidence"`
 	Probabilities map[string]float64 `json:"probabilities"`
-	Noul          float64            `json:"noul"`
+	Noul          *float64           `json:"noul"` // nil when the reply has none, unlike a real 0
 }
 
 // answer is one result row, written for both protocols so scoring is uniform.
@@ -170,7 +171,12 @@ func run(args []string) error {
 				q := ans["verdict"]
 				a.Verdict, a.Confidence, a.Probabilities = q.Choice, q.Confidence, q.Probabilities
 			} else {
-				a.Verdict, a.Confidence, a.Probabilities = fromNoul(ans["risky"].Noul)
+				p := ans["risky"].Noul
+				if p == nil {
+					errs[id] = "reply has no noul probability"
+					continue
+				}
+				a.Verdict, a.Confidence, a.Probabilities = fromNoul(*p)
 			}
 			if err := enc.Encode(a); err != nil {
 				return err
@@ -182,13 +188,7 @@ func run(args []string) error {
 	if err := out.Close(); err != nil {
 		return err
 	}
-	if err := os.WriteFile(base+".meta.json.partial", append(meta, '\n'), 0o644); err != nil {
-		return err
-	}
-	if err := os.Rename(base+".jsonl.partial", base+".jsonl"); err != nil {
-		return err
-	}
-	return os.Rename(base+".meta.json.partial", base+".meta.json")
+	return results.Publish(base, meta)
 }
 
 // state is what the model sees: the detector's labels and the HTTP exchange,

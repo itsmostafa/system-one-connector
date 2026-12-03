@@ -359,7 +359,7 @@ func costPer100(passes []runMeta) (float64, bool) {
 
 // auc is the area under the ROC curve of p(Risky): the chance that a
 // random attack scores above a random false positive, ties counting half.
-// Rows with no answer are left out.
+// Rows with no answer are left out; with either class empty it is NaN.
 func auc(rows []alert, got map[int]answer) float64 {
 	var pos, neg []float64
 	for _, row := range rows {
@@ -374,7 +374,7 @@ func auc(rows []alert, got map[int]answer) float64 {
 		}
 	}
 	if len(pos) == 0 || len(neg) == 0 {
-		return 0
+		return math.NaN()
 	}
 	slices.Sort(neg)
 	var wins float64
