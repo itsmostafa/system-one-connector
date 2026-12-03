@@ -197,7 +197,7 @@ func serve(ctx context.Context, checkUpdate bool) error {
 	if err != nil {
 		return err
 	}
-	c.HTTP = &http.Client{Timeout: 60 * time.Second}
+	c.HTTP = &http.Client{Timeout: 60 * time.Second, CheckRedirect: sameHost}
 	c.Backoff = time.Second
 	instr := instructions
 	if checkUpdate {
