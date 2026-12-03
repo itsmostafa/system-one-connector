@@ -197,7 +197,7 @@ func run(args []string) error {
 	cmd := exec.Command(*bin, "mcp", "--no-update-check")
 	cmd.Env = append(os.Environ(), "TYPESAFE_PROFILE="+*profile)
 	cmd.Stderr = os.Stderr
-	cs, err := mcp.NewClient(&mcp.Implementation{Name: "taxcat", Version: "1"}, nil).Connect(ctx, &mcp.CommandTransport{Command: cmd}, nil)
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "taxcat", Version: "1"}, nil).Connect(ctx, &mcp.CommandTransport{Command: cmd, MaxLineLength: -1}, nil)
 	if err != nil {
 		return err
 	}
